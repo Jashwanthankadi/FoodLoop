@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+pydantic
+pyjwt
+bcrypt
+supabase
+scikit-learn
+joblib
+python-multipart
+python-dotenv
+email-validator

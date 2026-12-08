@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Authentication - FoodLoop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-100 h-16 flex items-center shadow-sm px-4 sm:px-6 lg:px-8">
+    <a href="/index.html" class="flex items-center space-x-3">
+      <div class="bg-emerald-500 text-white p-1.5 rounded-lg">
+        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+      </div>
+      <span class="text-lg font-bold bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent">FoodLoop</span>
+    </a>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-grow flex items-center justify-center p-4 py-12">
+    <div class="bg-white w-full max-w-lg p-8 rounded-3xl shadow-xl shadow-slate-100 border border-slate-100 space-y-6">
+      
+      <!-- Toggle Tabs -->
+      <div class="flex border-b border-slate-100 text-sm font-semibold">
+        <button id="tab-login" onclick="switchTab('login')" class="flex-1 pb-3 text-center border-b-2 border-emerald-500 text-emerald-600">
+          Log In
+        </button>
+        <button id="tab-signup" onclick="switchTab('signup')" class="flex-1 pb-3 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-600">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Error / Success Alerts -->
+      <div id="alert-box" class="hidden p-4 rounded-xl text-sm flex items-center space-x-3">
+        <i id="alert-icon" data-lucide="alert-circle" class="w-5 h-5 flex-shrink-0"></i>
+        <span id="alert-message">Error message goes here.</span>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="form-login" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Email Address</label>
+          <div class="relative">
+            <i data-lucide="mail" class="absolute left-3 top-3 w-5 h-5 text-slate-400"></i>
+            <input type="email" id="login-email" required placeholder="name@organization.com" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 pl-10 pr-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Password</label>
+          <div class="relative">
+            <i data-lucide="lock" class="absolute left-3 top-3 w-5 h-5 text-slate-400"></i>
+            <input type="password" id="login-password" required placeholder="••••••••" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 pl-10 pr-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+          </div>
+        </div>
+
+        <button type="submit" id="btn-login-submit" 
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl hover:shadow-lg hover:shadow-emerald-100 transition duration-200">
+          Sign In
+        </button>
+      </form>
+
+      <!-- SIGNUP FORM -->
+      <form id="form-signup" onsubmit="handleSignup(event)" class="hidden space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Full Name / Org</label>
+            <input type="text" id="signup-name" required placeholder="Grand Palace" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Email Address</label>
+            <input type="email" id="signup-email" required placeholder="donor@foodloop.org" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Phone Number</label>
+            <input type="text" id="signup-phone" required placeholder="+1 555 0199" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Password</label>
+            <input type="password" id="signup-password" required placeholder="Min 6 chars" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Physical Address</label>
+          <input type="text" id="signup-address" required placeholder="12 Catering Lane, Mylapore, Chennai" 
+            class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+        </div>
+
+        <!-- Location Coordinates selection -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Geolocation Coordinates</label>
+            <button type="button" onclick="detectLocation()" class="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center space-x-1">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+              <span>Detect My Location</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <input type="number" step="any" id="signup-lat" required placeholder="Latitude" value="13.0827" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+            <input type="number" step="any" id="signup-lng" required placeholder="Longitude" value="80.2707" 
+              class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+          </div>
+        </div>
+
+        <!-- Role Selector -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Account Role</label>
+          <select id="signup-role" onchange="toggleRoleFields()" 
+            class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+            <option value="donor">Donor (Restaurant/Hotel/Household)</option>
+            <option value="ngo">NGO (Food Distribution Agency)</option>
+            <option value="volunteer">Volunteer (Delivery Rider)</option>
+            <option value="admin">Admin (System Manager)</option>
+          </select>
+        </div>
+
+        <!-- NGO Dynamic Fields -->
+        <div id="ngo-fields" class="hidden p-4 bg-emerald-50/50 border border-emerald-100/50 rounded-2xl space-y-3">
+          <h4 class="font-bold text-emerald-800 text-sm">NGO Details</h4>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Daily Meal Distribution Capacity</label>
+            <input type="number" id="signup-ngo-capacity" placeholder="e.g. 200" value="150"
+              class="w-full bg-white border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 transition">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Preferred Food Categories (Comma-separated)</label>
+            <input type="text" id="signup-ngo-categories" placeholder="e.g. Veg Meal, Dry Groceries" value="Veg Meal, Dry Groceries"
+              class="w-full bg-white border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 transition">
+          </div>
+        </div>
+
+        <!-- Volunteer Dynamic Fields -->
+        <div id="volunteer-fields" class="hidden p-4 bg-teal-50/50 border border-teal-100/50 rounded-2xl space-y-3">
+          <h4 class="font-bold text-teal-800 text-sm">Volunteer Transport Profile</h4>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Vehicle Type</label>
+            <select id="signup-volunteer-vehicle" 
+              class="w-full bg-white border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-teal-500 transition">
+              <option value="motorcycle">Motorcycle / Scooter</option>
+              <option value="bicycle">Bicycle</option>
+              <option value="car">Car</option>
+              <option value="van">Delivery Van / Truck</option>
+              <option value="walk">On Foot</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-signup-submit" 
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl hover:shadow-lg hover:shadow-emerald-100 transition duration-200">
+          Create Account
+        </button>
+      </form>
+
+    </div>
+  </main>
+
+  <script>
+    // Initialize lucide
+    lucide.createIcons();
+
+    // Check if URL specifies starting on sign up tab
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('signup') === 'true') {
+      switchTab('signup');
+    }
+    if (urlParams.get('role')) {
+      document.getElementById('signup-role').value = urlParams.get('role');
+      toggleRoleFields();
+    }
+
+    function switchTab(tab) {
+      const loginTab = document.getElementById('tab-login');
+      const signupTab = document.getElementById('tab-signup');
+      const loginForm = document.getElementById('form-login');
+      const signupForm = document.getElementById('form-signup');
+
+      if (tab === 'login') {
+        loginTab.className = "flex-1 pb-3 text-center border-b-2 border-emerald-500 text-emerald-600";
+        signupTab.className = "flex-1 pb-3 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-600";
+        loginForm.classList.remove('hidden');
+        signupForm.classList.add('hidden');
+      } else {
+        signupTab.className = "flex-1 pb-3 text-center border-b-2 border-emerald-500 text-emerald-600";
+        loginTab.className = "flex-1 pb-3 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-600";
+        signupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      }
+      hideAlert();
+    }
+
+    function toggleRoleFields() {
+      const role = document.getElementById('signup-role').value;
+      const ngoFields = document.getElementById('ngo-fields');
+      const volunteerFields = document.getElementById('volunteer-fields');
+
+      if (role === 'ngo') {
+        ngoFields.classList.remove('hidden');
+        volunteerFields.classList.add('hidden');
+      } else if (role === 'volunteer') {
+        volunteerFields.classList.remove('hidden');
+        ngoFields.classList.add('hidden');
+      } else {
+        ngoFields.classList.add('hidden');
+        volunteerFields.classList.add('hidden');
+      }
+    }
+
+    function detectLocation() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            document.getElementById('signup-lat').value = position.coords.latitude.toFixed(6);
+            document.getElementById('signup-lng').value = position.coords.longitude.toFixed(6);
+            showAlert('success', 'Location coordinates detected successfully.');
+          },
+          (err) => {
+            showAlert('error', 'Could not retrieve location. Using default city coordinates.');
+          }
+        );
+      } else {
+        showAlert('error', 'Geolocation not supported by this browser.');
+      }
+    }
+
+    function showAlert(type, message) {
+      const alertBox = document.getElementById('alert-box');
+      const alertMessage = document.getElementById('alert-message');
+      const alertIcon = document.getElementById('alert-icon');
+      
+      alertMessage.innerText = message;
+      alertBox.classList.remove('hidden');
+
+      if (type === 'success') {
+        alertBox.className = "p-4 rounded-xl text-sm flex items-center space-x-3 bg-emerald-50 text-emerald-800 border border-emerald-100";
+        alertIcon.setAttribute('data-lucide', 'check-circle');
+      } else {
+        alertBox.className = "p-4 rounded-xl text-sm flex items-center space-x-3 bg-red-50 text-red-800 border border-red-100";
+        alertIcon.setAttribute('data-lucide', 'alert-circle');
+      }
+      lucide.createIcons();
+    }
+
+    function hideAlert() {
+      document.getElementById('alert-box').classList.add('hidden');
+    }
+
+    // AUTH API FETCH HANDLING
+    async function handleLogin(e) {
+      e.preventDefault();
+      hideAlert();
+      
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Login failed.');
+        }
+
+        // Save token and user to localStorage
+        localStorage.setItem('foodloop_token', data.token);
+        localStorage.setItem('foodloop_user', JSON.stringify(data.user));
+
+        showAlert('success', 'Login successful! Redirecting...');
+        setTimeout(() => {
+          window.location.href = '/dashboard.html';
+        }, 1200);
+
+      } catch (err) {
+        showAlert('error', err.message);
+      }
+    }
+
+    async function handleSignup(e) {
+      e.preventDefault();
+      hideAlert();
+
+      const name = document.getElementById('signup-name').value;
+      const email = document.getElementById('signup-email').value;
+      const password = document.getElementById('signup-password').value;
+      const phone = document.getElementById('signup-phone').value;
+      const address = document.getElementById('signup-address').value;
+      const latitude = parseFloat(document.getElementById('signup-lat').value);
+      const longitude = parseFloat(document.getElementById('signup-lng').value);
+      const role = document.getElementById('signup-role').value;
+
+      const payload = { name, email, password, phone, address, latitude, longitude, role };
+
+      if (role === 'ngo') {
+        payload.capacity = parseInt(document.getElementById('signup-ngo-capacity').value);
+        payload.preferred_categories = document.getElementById('signup-ngo-categories').value;
+      } else if (role === 'volunteer') {
+        payload.vehicle_type = document.getElementById('signup-volunteer-vehicle').value;
+      }
+
+      try {
+        const res = await fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Signup failed.');
+        }
+
+        // Save token and user
+        localStorage.setItem('foodloop_token', data.token);
+        localStorage.setItem('foodloop_user', JSON.stringify(data.user));
+
+        showAlert('success', 'Account created successfully! Redirecting...');
+        setTimeout(() => {
+          window.location.href = '/dashboard.html';
+        }, 1200);
+
+      } catch (err) {
+        showAlert('error', err.message);
+      }
+    }
+  </script>
+</body>
+</html>

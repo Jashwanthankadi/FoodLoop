@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - FoodLoop</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .leaflet-container {
+      height: 450px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col md:flex-row">
+
+  <!-- Sidebar Component -->
+  <aside class="w-full md:w-64 bg-slate-900 text-white flex-shrink-0 flex flex-col border-r border-slate-800">
+    <!-- Sidebar Header -->
+    <div class="h-16 flex items-center px-6 border-b border-slate-800 justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="bg-emerald-500 text-white p-1.5 rounded-lg">
+          <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        </div>
+        <span class="font-bold text-lg text-emerald-400">FoodLoop</span>
+      </div>
+      <button class="md:hidden text-slate-400 hover:text-white" onclick="toggleMobileMenu()">
+        <i data-lucide="menu" class="w-6 h-6"></i>
+      </button>
+    </div>
+
+    <!-- Active User Profile Card -->
+    <div class="p-6 border-b border-slate-800 flex items-center space-x-3 bg-slate-950/40">
+      <div class="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold" id="profile-avatar">
+        U
+      </div>
+      <div>
+        <h4 class="font-bold text-sm truncate w-36" id="profile-name">Loading...</h4>
+        <span class="text-xs uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30" id="profile-role">
+          Role
+        </span>
+      </div>
+    </div>
+
+    <!-- Sidebar Links (Swaps dynamically) -->
+    <nav class="flex-grow p-4 space-y-1" id="sidebar-links">
+      <!-- General Tabs -->
+      <button onclick="changeTab('home')" id="nav-home" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold transition bg-emerald-600 text-white">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span>Dashboard</span>
+      </button>
+
+      <button onclick="changeTab('impact')" id="nav-impact" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-slate-400 hover:bg-slate-800 hover:text-white">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span>Impact & Stats</span>
+      </button>
+
+      <button onclick="changeTab('notifications')" id="nav-notifications" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-slate-400 hover:bg-slate-800 hover:text-white relative">
+        <i data-lucide="bell" class="w-5 h-5"></i>
+        <span>Notifications</span>
+        <span id="notif-badge" class="hidden absolute right-4 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+      </button>
+    </nav>
+
+    <!-- Logout Action -->
+    <div class="p-4 border-t border-slate-800">
+      <button onclick="handleLogout()" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition">
+        <i data-lucide="log-out" class="w-5 h-5"></i>
+        <span>Sign Out</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content Body -->
+  <div class="flex-grow flex flex-col min-h-screen md:h-screen md:overflow-y-auto relative">
+    
+    <!-- Top Bar Header -->
+    <header class="h-16 bg-white border-b border-slate-100 flex items-center justify-between px-6 md:px-8 shadow-sm flex-shrink-0 z-30">
+      <h2 class="text-xl font-bold text-slate-900" id="main-view-title">Dashboard</h2>
+      
+      <!-- Date Display / Location Quick Widget -->
+      <div class="flex items-center space-x-4 text-xs font-semibold text-slate-500">
+        <span class="hidden sm:inline bg-slate-50 border border-slate-100 px-3 py-1.5 rounded-lg flex items-center space-x-1">
+          <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+          <span id="current-date-str">August 19, 2026</span>
+        </span>
+        <span class="bg-emerald-50 text-emerald-800 border border-emerald-100 px-3 py-1.5 rounded-lg flex items-center space-x-1">
+          <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+          <span id="active-coordinates">Detecting Location...</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Error / Success Alert Banners -->
+    <div id="dashboard-alert" class="hidden mx-6 mt-4 p-4 rounded-xl text-sm flex items-center justify-between shadow-sm z-30">
+      <div class="flex items-center space-x-3">
+        <i id="dashboard-alert-icon" data-lucide="check-circle" class="w-5 h-5"></i>
+        <span id="dashboard-alert-msg">Notification text</span>
+      </div>
+      <button onclick="hideDashboardAlert()" class="text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Active Tab Containers -->
+    <div class="flex-grow p-6 md:p-8 z-20 space-y-6">
+
+      <!-- ======================================= -->
+      <!-- TAB: DASHBOARD (Swaps content dynamically) -->
+      <!-- ======================================= -->
+      <div id="tab-content-home" class="space-y-6">
+
+        <!-- 1. DONOR DASHBOARD VIEW -->
+        <div id="donor-view" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
+          
+          <!-- Post Donation Form -->
+          <div class="lg:col-span-5 bg-white border border-slate-100 p-6 rounded-3xl shadow-sm space-y-4">
+            <h3 class="font-bold text-lg text-slate-900 flex items-center space-x-2 border-b border-slate-50 pb-3">
+              <i data-lucide="plus-circle" class="text-emerald-500 w-5 h-5"></i>
+              <span>Post New Surplus Food</span>
+            </h3>
+            
+            <form onsubmit="handlePostDonation(event)" class="space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Food Item Name(s)</label>
+                <input type="text" id="post-food-name" required placeholder="Paneer Masala & Basmati Rice" 
+                  class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Category</label>
+                  <select id="post-category" required 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                    <option value="Veg Meal">Veg Meal</option>
+                    <option value="Non-Veg Meal">Non-Veg Meal</option>
+                    <option value="Bakery">Bakery</option>
+                    <option value="Dry Groceries">Dry Groceries</option>
+                    <option value="Fruits & Vegetables">Fruits & Vegetables</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Veg / Non-Veg</label>
+                  <select id="post-food-type" required 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                    <option value="veg">Veg</option>
+                    <option value="non-veg">Non-Veg</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Quantity (e.g. 15 kg)</label>
+                  <input type="text" id="post-quantity" required placeholder="20 kg" 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Est. Meals Saved</label>
+                  <input type="number" id="post-meals" required placeholder="50" min="1" 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Prepared Time</label>
+                  <input type="datetime-local" id="post-prep-time" required 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Expiry Time</label>
+                  <input type="datetime-local" id="post-expiry-time" required 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Pickup Coordinates (Lat, Lng)</label>
+                <div class="grid grid-cols-2 gap-3">
+                  <input type="number" step="any" id="post-lat" required placeholder="Lat" 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                  <input type="number" step="any" id="post-lng" required placeholder="Lng" 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="col-span-2">
+                  <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Pickup Street Address</label>
+                  <input type="text" id="post-address" required placeholder="Hotel Taj, Mylapore" 
+                    class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Contact Phone</label>
+                <input type="text" id="post-phone" required placeholder="+1 555 0199" 
+                  class="w-full bg-slate-50 border border-slate-100 rounded-xl py-2 px-3 text-sm focus:outline-none focus:border-emerald-500 focus:bg-white transition">
+              </div>
+
+              <!-- Safety Checklist -->
+              <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-xl space-y-2">
+                <span class="block text-xs font-bold text-emerald-800 uppercase tracking-wider">Food Safety Checklist</span>
+                <label class="flex items-center space-x-2 text-xs text-emerald-950 font-semibold cursor-pointer">
+                  <input type="checkbox" id="check-hygiene" required class="rounded text-emerald-600 focus:ring-emerald-500">
+                  <span>Prepared in high hygiene environment</span>
+                </label>
+                <label class="flex items-center space-x-2 text-xs text-emerald-950 font-semibold cursor-pointer">
+                  <input type="checkbox" id="check-store" required class="rounded text-emerald-600 focus:ring-emerald-500">
+                  <span>Properly temperature controlled</span>
+                </label>
+                <label class="flex items-center space-x-2 text-xs text-emerald-950 font-semibold cursor-pointer">
+                  <input type="checkbox" id="check-fresh" required class="rounded text-emerald-600 focus:ring-emerald-500">
+                  <span>No signs of spoilage or unpleasant odor</span>
+                </label>
+                <label class="flex items-center space-x-2 text-xs text-emerald-950 font-semibold cursor-pointer">
+                  <input type="checkbox" id="check-cooked" required class="rounded text-emerald-600 focus:ring-emerald-500">
+                  <span>Fully cooked and sealed correctly</span>
+                </label>
+              </div>
+
+              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl transition duration-200">
+                Publish Food Donation
+              </button>
+            </form>
+          </div>
+
+          <!-- Active / History Listings -->
+          <div class="lg:col-span-7 bg-white border border-slate-100 p-6 rounded-3xl shadow-sm flex flex-col">
+            <h3 class="font-bold text-lg text-slate-900 border-b border-slate-50 pb-3 mb-4 flex items-center space-x-2">
+              <i data-lucide="history" class="text-slate-500 w-5 h-5"></i>
+              <span>My Donation Posts</span>
+            </h3>
+            
+            <div class="space-y-4 overflow-y-auto max-h-[600px] flex-grow pr-2" id="donor-listings-container">
+              <!-- Cards load dynamically -->
+              <p class="text-slate-400 text-sm text-center py-12">No donation posts found.</p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 2. NGO DASHBOARD VIEW -->
+        <div id="ngo-view" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <!-- Leaflet Map Container -->
+          <div class="lg:col-span-12 bg-white border border-slate-100 p-4 rounded-3xl shadow-sm">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="font-bold text-lg text-slate-900 flex items-center space-x-2">
+                <i data-lucide="map" class="text-emerald-500 w-5 h-5"></i>
+                <span>Nearby Donations Map</span>
+              </h3>
+              <span class="text-xs text-slate-500 font-semibold flex items-center space-x-3">
+                <span class="flex items-center space-x-1"><span class="w-2.5 h-2.5 bg-red-500 rounded-full inline-block"></span><span>High Risk</span></span>
+                <span class="flex items-center space-x-1"><span class="w-2.5 h-2.5 bg-amber-500 rounded-full inline-block"></span><span>Medium Risk</span></span>
+                <span class="flex items-center space-x-1"><span class="w-2.5 h-2.5 bg-emerald-500 rounded-full inline-block"></span><span>Low Risk</span></span>
+              </span>
+            </div>
+            <div id="ngo-leaflet-map" class="shadow-inner"></div>
+          </div>
+
+          <!-- Filters -->
+          <div class="lg:col-span-12 bg-white border border-slate-100 p-6 rounded-3xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <h3 class="font-bold text-slate-900">Filter Active Donations</h3>
+            <div class="flex flex-wrap items-center gap-4 text-xs font-semibold">
+              <div>
+                <label class="block text-slate-500 mb-1">Max Distance (km)</label>
+                <input type="number" id="filter-distance" value="10" min="1" onchange="loadNGODonations()"
+                  class="bg-slate-50 border border-slate-100 rounded-lg py-1.5 px-3 w-24">
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1">Category</label>
+                <select id="filter-category" onchange="loadNGODonations()"
+                  class="bg-slate-50 border border-slate-100 rounded-lg py-1.5 px-3 w-36">
+                  <option value="all">All Categories</option>
+                  <option value="Veg Meal">Veg Meal</option>
+                  <option value="Non-Veg Meal">Non-Veg Meal</option>
+                  <option value="Bakery">Bakery</option>
+                  <option value="Dry Groceries">Dry Groceries</option>
+                  <option value="Fruits & Vegetables">Fruits & Vegetables</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 mb-1">Urgency / Waste Risk</label>
+                <select id="filter-risk" onchange="loadNGODonations()"
+                  class="bg-slate-50 border border-slate-100 rounded-lg py-1.5 px-3 w-32">
+                  <option value="all">All Risks</option>
+                  <option value="High Risk">High Risk</option>
+                  <option value="Medium Risk">Medium Risk</option>
+                  <option value="Low Risk">Low Risk</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Donations Listing cards -->
+          <div class="lg:col-span-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="ngo-donations-grid">
+            <!-- NGO Cards dynamically inserted here -->
+            <p class="text-slate-400 text-sm text-center py-12 col-span-3">No available donations found nearby.</p>
+          </div>
+        </div>
+
+        <!-- 3. VOLUNTEER DASHBOARD VIEW -->
+        <div id="volunteer-view" class="hidden space-y-8">
+          
+          <!-- Claimed Tasks -->
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+            <h3 class="font-bold text-lg text-slate-900 border-b border-slate-50 pb-3 mb-4 flex items-center space-x-2">
+              <i data-lucide="navigation" class="text-emerald-500 w-5 h-5 animate-pulse"></i>
+              <span>My Active Dispatches</span>
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="volunteer-active-tasks">
+              <!-- Active tasks list -->
+              <p class="text-slate-400 text-sm py-12 text-center col-span-2">No active dispatches. Select a task below to get started!</p>
+            </div>
+          </div>
+
+          <!-- Available Tasks -->
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+            <h3 class="font-bold text-lg text-slate-900 border-b border-slate-50 pb-3 mb-4 flex items-center space-x-2">
+              <i data-lucide="compass" class="text-slate-500 w-5 h-5"></i>
+              <span>Available Pickups Nearby</span>
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="volunteer-available-tasks">
+              <!-- Available tasks list -->
+              <p class="text-slate-400 text-sm py-12 text-center col-span-3">No pending food pickups available right now.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. ADMIN DASHBOARD VIEW -->
+        <div id="admin-view" class="hidden space-y-8">
+          <!-- Users manager -->
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm overflow-hidden">
+            <h3 class="font-bold text-lg text-slate-900 border-b border-slate-50 pb-3 mb-4 flex items-center space-x-2">
+              <i data-lucide="users" class="text-slate-500 w-5 h-5"></i>
+              <span>User Base Management</span>
+            </h3>
+            <div class="overflow-x-auto text-sm">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
+                    <th class="p-3">User Name</th>
+                    <th class="p-3">Email</th>
+                    <th class="p-3">Role</th>
+                    <th class="p-3">Phone</th>
+                    <th class="p-3">Details</th>
+                    <th class="p-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-table">
+                  <!-- Users loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Donations monitor -->
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm overflow-hidden">
+            <h3 class="font-bold text-lg text-slate-900 border-b border-slate-50 pb-3 mb-4 flex items-center space-x-2">
+              <i data-lucide="shield" class="text-slate-500 w-5 h-5"></i>
+              <span>Global Donations Monitor</span>
+            </h3>
+            <div class="overflow-x-auto text-sm">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
+                    <th class="p-3">Food Name</th>
+                    <th class="p-3">Category</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3">Donor ID</th>
+                    <th class="p-3">NGO / Vol</th>
+                    <th class="p-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-donations-table">
+                  <!-- Donations loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ======================================= -->
+      <!-- TAB: IMPACT & CHARTS -->
+      <!-- ======================================= -->
+      <div id="tab-content-impact" class="hidden space-y-8">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-6 text-center">
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+            <i data-lucide="refresh-cw" class="w-8 h-8 text-emerald-500 mx-auto mb-2"></i>
+            <h4 class="text-slate-500 text-xs font-semibold">Total Donations</h4>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1" id="impact-total">0</p>
+          </div>
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+            <i data-lucide="award" class="w-8 h-8 text-emerald-500 mx-auto mb-2"></i>
+            <h4 class="text-slate-500 text-xs font-semibold">Meals Saved</h4>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1" id="impact-meals">0</p>
+          </div>
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+            <i data-lucide="truck" class="w-8 h-8 text-teal-500 mx-auto mb-2"></i>
+            <h4 class="text-slate-500 text-xs font-semibold">Completed Deliveries</h4>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1" id="impact-deliveries">0</p>
+          </div>
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+            <i data-lucide="recycle" class="w-8 h-8 text-teal-500 mx-auto mb-2"></i>
+            <h4 class="text-slate-500 text-xs font-semibold">Waste Saved (kg)</h4>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1" id="impact-waste">0 kg</p>
+          </div>
+          <div class="bg-white border border-slate-100 p-6 rounded-3xl shadow-sm col-span-2 lg:col-span-1">
+            <i data-lucide="leaf" class="w-8 h-8 text-indigo-500 mx-auto mb-2"></i>
+            <h4 class="text-slate-500 text-xs font-semibold">CO₂ Offset (kg)</h4>
+            <p class="text-2xl font-extrabold text-indigo-600 mt-1" id="impact-co2">0 kg</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div class="lg:col-span-8 bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-6">Monthly Distribution Trend</h3>
+            <div class="h-80 w-full relative">
+              <canvas id="impactChart"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-4 bg-white border border-slate-100 p-6 rounded-3xl shadow-sm space-y-6">
+            <h3 class="font-bold text-slate-900">Ecosystem Health</h3>
+            <div class="space-y-4 text-sm" id="ecosystem-user-list">
+              <!-- Dynamic stats indicators -->
+            </div>
+            <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-2xl">
+              <span class="block text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1">Carbon Impact Equivalence</span>
+              <p class="text-xs text-slate-600 leading-relaxed" id="carbon-equivalence">
+                Your CO₂ mitigation corresponds to planting approximately 0 trees. Keep redistributing to decrease greenhouse emission impacts!
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================================= -->
+      <!-- TAB: NOTIFICATIONS FEED -->
+      <!-- ======================================= -->
+      <div id="tab-content-notifications" class="hidden bg-white border border-slate-100 p-6 rounded-3xl shadow-sm">
+        <div class="flex justify-between items-center border-b border-slate-50 pb-3 mb-4">
+          <h3 class="font-bold text-lg text-slate-900">My Notification Feed</h3>
+          <button onclick="readAllNotifications()" class="text-xs text-emerald-600 hover:text-emerald-700 font-bold">
+            Mark all read
+          </button>
+        </div>
+        <div class="space-y-4" id="notifications-feed-list">
+          <p class="text-slate-400 text-sm text-center py-12">No notifications found.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- QR MOCK SCANNER OVERLAY -->
+  <div id="qr-scanner-overlay" class="hidden fixed inset-0 bg-slate-950/80 flex items-center justify-center z-50 p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 text-center border border-slate-100 relative">
+      <button onclick="closeQRScanner()" class="absolute right-4 top-4 text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      
+      <div class="mx-auto w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center">
+        <i data-lucide="qr-code" class="w-6 h-6"></i>
+      </div>
+      
+      <h3 class="font-bold text-lg text-slate-900" id="qr-scanner-title">Scan Verification Code</h3>
+      <p class="text-xs text-slate-500 leading-relaxed" id="qr-scanner-desc">Align the donor's pickup QR code inside the box, or enter the text code manually below.</p>
+      
+      <!-- Simulated Camera Viewfinder -->
+      <div class="relative bg-slate-900 aspect-square w-48 mx-auto rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center">
+        <!-- Overlay viewfinder border -->
+        <div class="absolute inset-4 border-2 border-emerald-500 border-dashed rounded-lg animate-pulse"></div>
+        <i data-lucide="aperture" class="w-12 h-12 text-slate-700 animate-spin-slow"></i>
+        <!-- Scan successful visual cue -->
+        <span class="absolute bottom-2 text-[10px] text-emerald-400 font-bold uppercase tracking-widest">Scanning...</span>
+      </div>
+
+      <!-- Code suggestions helper -->
+      <div class="bg-slate-50 border border-slate-100 p-2.5 rounded-xl text-xs space-y-1">
+        <span class="text-slate-400 font-semibold block">Detected Code:</span>
+        <button id="qr-simulated-code" onclick="autoFillQR()" class="font-mono text-emerald-600 font-bold hover:underline cursor-pointer">
+          PL-XXXX
+        </button>
+      </div>
+
+      <!-- Manual Code Input form -->
+      <div class="space-y-2">
+        <input type="text" id="qr-input-code" placeholder="Enter Code (e.g. PL-1234)" 
+          class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-4 text-center font-mono text-sm focus:outline-none focus:border-emerald-500 focus:bg-white uppercase transition">
+        <button onclick="submitQRVerification()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl transition duration-200">
+          Verify Transaction
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REDIRECTION MODAL -->
+  <div id="redirection-overlay" class="hidden fixed inset-0 bg-slate-950/80 flex items-center justify-center z-50 p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100 relative">
+      <button onclick="closeRedirectionModal()" class="absolute right-4 top-4 text-slate-400 hover:text-slate-600">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="mx-auto w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center">
+        <i data-lucide="recycle" class="w-6 h-6"></i>
+      </div>
+
+      <h3 class="font-bold text-lg text-slate-900 text-center">Redirect Surplus Food</h3>
+      <p class="text-xs text-slate-500 text-center leading-relaxed">
+        If food is close to expiry or has been rejected, choose a secondary ecological redistribution endpoint:
+      </p>
+
+      <div class="space-y-2.5" id="redirect-options-container">
+        <!-- Auto filled recommendations based on category -->
+      </div>
+    </div>
+  </div>
+
+  <!-- JS core app controller imports -->
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>
